@@ -6514,6 +6514,9 @@ static int smbchg_usb_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
 		val->intval = smbchg_get_vusb(chip);
 		break;
+	case POWER_SUPPLY_PROP_USB_OTG:
+		val->intval = chip->typec_dfp ? 1 : 0;
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -6533,6 +6536,12 @@ static int smbchg_usb_set_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 	case POWER_SUPPLY_PROP_SDP_CURRENT_MAX:
 		smbchg_set_sdp_current(chip, val->intval);
+		break;
+	case POWER_SUPPLY_PROP_USB_OTG:
+		update_typec_otg_status(chip,
+			val->intval ? POWER_SUPPLY_TYPE_DFP : POWER_SUPPLY_TYPE_UNKNOWN,
+			true);
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -6547,6 +6556,7 @@ smbchg_usb_is_writeable(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 	case POWER_SUPPLY_PROP_SDP_CURRENT_MAX:
+	case POWER_SUPPLY_PROP_USB_OTG:
 		return 1;
 	default:
 		break;
@@ -6572,6 +6582,7 @@ static enum power_supply_property smbchg_usb_properties[] = {
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_SDP_CURRENT_MAX,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
+	POWER_SUPPLY_PROP_USB_OTG,
 };
 
 #define CHARGE_OUTPUT_VTG_RATIO		840
