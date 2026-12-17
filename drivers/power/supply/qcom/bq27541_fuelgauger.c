@@ -63,6 +63,7 @@
 #define BQ27541_REG_AP			0x24
 #define BQ27541_REG_TTECP		0x26
 #define BQ27541_REG_SOH			0x28
+#define BQ27541_REG_CC			0x2a
 #define BQ27541_REG_SOC			0x2c
 #define BQ27541_REG_NIC			0x2e
 #define BQ27541_REG_ICR			0x30
@@ -144,6 +145,10 @@ struct bq27541_device_info {
 	int  batt_vol_pre;
 	int current_pre;
 	int health_pre;
+	int rm_pre;
+	int fcc_pre;
+	int cc_pre;
+	int dcap_pre;
 	unsigned long rtc_resume_time;
 	unsigned long rtc_suspend_time;
 	atomic_t suspended;
@@ -778,15 +783,59 @@ static int bq27541_remaining_capacity(struct bq27541_device_info *di)
 	int ret;
 	int cap = 0;
 
-	if(di->alow_reading) {
-		ret = bq27541_read(BQ27541_REG_RM, &cap, 0, di);
-		if (ret) {
-			pr_err("error reading capacity.\n");
-			return ret;
-		}
-	}
+	if (!di)
+		return -ENODEV;
 
+	if (atomic_read(&di->suspended) == 1 || !di->alow_reading)
+		return di->rm_pre;
+
+	ret = bq27541_read(BQ27541_REG_RM, &cap, 0, di);
+	if (ret) {
+		pr_err("error reading capacity.\n");
+		return (di->rm_pre >= 0) ? di->rm_pre : ret;
+	}
+	di->rm_pre = cap;
 	return cap;
+}
+
+static int bq27541_battery_fcc(struct bq27541_device_info *di)
+{
+	int ret;
+	int fcc = 0;
+
+	if (!di)
+		return -ENODEV;
+
+	if (atomic_read(&di->suspended) == 1 || !di->alow_reading)
+		return di->fcc_pre;
+
+	ret = bq27541_read(BQ27541_REG_FCC, &fcc, 0, di);
+	if (ret) {
+		pr_err("error reading fcc, ret:%d\n", ret);
+		return (di->fcc_pre >= 0) ? di->fcc_pre : ret;
+	}
+	di->fcc_pre = fcc;
+	return fcc;
+}
+
+static int bq27541_battery_cc(struct bq27541_device_info *di)
+{
+	int ret;
+	int cc = 0;
+
+	if (!di)
+		return -ENODEV;
+
+	if (atomic_read(&di->suspended) == 1 || !di->alow_reading)
+		return di->cc_pre;
+
+	ret = bq27541_read(BQ27541_REG_CC, &cc, 0, di);
+	if (ret) {
+		pr_err("error reading cycle count, ret:%d\n", ret);
+		return (di->cc_pre >= 0) ? di->cc_pre : ret;
+	}
+	di->cc_pre = cc;
+	return cc;
 }
 
 static int bq27541_batt_health(struct bq27541_device_info *di)
@@ -814,6 +863,16 @@ static int bq27541_get_battery_mvolts(void)
 static int bq27541_get_batt_remaining_capacity(void)
 {
 	return bq27541_remaining_capacity(bq27541_di);
+}
+
+static int bq27541_get_batt_fcc(void)
+{
+	return bq27541_battery_fcc(bq27541_di);
+}
+
+static int bq27541_get_batt_cc(void)
+{
+	return bq27541_battery_cc(bq27541_di);
 }
 
 static int bq27541_get_batt_health(void)
@@ -907,6 +966,8 @@ static struct external_battery_gauge bq27541_batt_gauge = {
 	.is_battery_temp_within_range   = bq27541_is_battery_temp_within_range,
 	.is_battery_id_valid        = bq27541_is_battery_id_valid,
 	.get_batt_remaining_capacity        =bq27541_get_batt_remaining_capacity,
+	.get_batt_cc            = bq27541_get_batt_cc,
+	.get_batt_fcc           = bq27541_get_batt_fcc,
 	.get_batt_health        = bq27541_get_batt_health,
 	.get_battery_soc            = bq27541_get_battery_soc,
 	.get_average_current        = bq27541_get_average_current,
@@ -967,6 +1028,8 @@ static void update_battery_soc_work(struct work_struct *work)
 	bq27541_get_battery_temperature();
 	bq27541_get_battery_soc();
 	bq27541_get_batt_remaining_capacity();
+	bq27541_get_batt_fcc();
+	bq27541_get_batt_cc();
 	bq27541_set_alow_reading(false);
 	schedule_delayed_work(&bq27541_di->battery_soc_work,
 			msecs_to_jiffies(BATTERY_SOC_UPDATE_MS));
@@ -1040,6 +1103,21 @@ static void bq27541_hw_config(struct work_struct *work)
 	ret = is_battery_type_right(di);
 	if(!ret)
 		return;
+	{
+		int init_rm = 0, init_fcc = 0, init_cc = 0, init_soh = 0, init_dcap = 0;
+
+		bq27541_remaining_capacity(di);
+		bq27541_battery_fcc(di);
+		bq27541_battery_cc(di);
+		bq27541_read(BQ27541_REG_SOH, &init_soh, 0, di);
+		bq27541_read(BQ27541_REG_DCAP_L, &init_dcap, 0, di);
+		init_rm = di->rm_pre;
+		init_fcc = di->fcc_pre;
+		init_cc = di->cc_pre;
+		di->dcap_pre = init_dcap;
+		pr_info("BQ27541 telemetry: rm=%d fcc=%d cc=%d soh=0x%x dcap=%d\n",
+			init_rm, init_fcc, init_cc, init_soh, init_dcap);
+	}
 	external_battery_gauge_register(&bq27541_batt_gauge);
 	bq27541_information_register(&bq27541_batt_gauge);
 	bq27541_cntl_cmd(di, BQ27541_SUBCMD_CTNL_STATUS);
@@ -1278,6 +1356,10 @@ static int bq27541_battery_probe(struct i2c_client *client,
 			WAKE_LOCK_SUSPEND, "bq_delt_soc_wake_lock");
 	di->soc_pre = DEFAULT_INVALID_SOC_PRE;
 	di->temp_pre = 0;
+	di->rm_pre = -EINVAL;
+	di->fcc_pre = -EINVAL;
+	di->cc_pre = -EINVAL;
+	di->dcap_pre = -EINVAL;
 	di->alow_reading = true;
 	/* Add for retry when config fail */
 	di->retry_count = MAX_RETRY_COUNT;

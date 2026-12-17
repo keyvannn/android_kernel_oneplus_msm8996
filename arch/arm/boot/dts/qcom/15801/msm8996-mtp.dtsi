@@ -2285,6 +2285,7 @@
 	qcom,fg-cc-cv-threshold-mv = <4310>;
 	qcom,fg-cutoff-voltage-mv=<3200>;
 	oem,use_external_fg;
+	qcom,cycle-counter-en;
 };
 
 &lab_regulator {

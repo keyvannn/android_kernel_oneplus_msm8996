@@ -1248,6 +1248,43 @@ static int get_prop_batt_full_charge(struct smbchg_chip *chip)
 	return bfc;
 }
 
+#define DEFAULT_BATT_FULL_DESIGN_CAPACITY	3000000
+static int get_prop_batt_full_design(struct smbchg_chip *chip)
+{
+	int bfd, rc;
+
+	rc = get_property_from_fg(chip, POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN, &bfd);
+	if (rc || bfd <= 0) {
+		pr_smb(PR_STATUS, "Couldn't get charge_full_design rc = %d\n", rc);
+		bfd = DEFAULT_BATT_FULL_DESIGN_CAPACITY;
+	}
+	return bfd;
+}
+
+static int get_prop_batt_charge_counter(struct smbchg_chip *chip)
+{
+	int cc, rc;
+
+	rc = get_property_from_fg(chip, POWER_SUPPLY_PROP_CHARGE_COUNTER, &cc);
+	if (rc || cc < 0) {
+		pr_smb(PR_STATUS, "Couldn't get charge_counter rc = %d\n", rc);
+		cc = 0;
+	}
+	return cc;
+}
+
+static int get_prop_batt_cycle_count(struct smbchg_chip *chip)
+{
+	int cyc, rc;
+
+	rc = get_property_from_fg(chip, POWER_SUPPLY_PROP_CYCLE_COUNT, &cyc);
+	if (rc || cyc < 0) {
+		pr_smb(PR_STATUS, "Couldn't get cycle_count rc = %d\n", rc);
+		cyc = 0;
+	}
+	return cyc;
+}
+
 #define DEFAULT_BATT_VOLTAGE_NOW	0
 static int get_prop_batt_voltage_now(struct smbchg_chip *chip)
 {
@@ -6634,6 +6671,9 @@ static enum power_supply_property smbchg_battery_properties[] = {
 	POWER_SUPPLY_PROP_NG_COUNT,
 	POWER_SUPPLY_PROP_RESISTANCE_ID,
 	POWER_SUPPLY_PROP_CHARGE_FULL,
+	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
+	POWER_SUPPLY_PROP_CHARGE_COUNTER,
+	POWER_SUPPLY_PROP_CYCLE_COUNT,
 	POWER_SUPPLY_PROP_SAFETY_TIMER_ENABLE,
 	POWER_SUPPLY_PROP_INPUT_CURRENT_MAX,
 	POWER_SUPPLY_PROP_INPUT_CURRENT_SETTLED,
@@ -6866,6 +6906,15 @@ static int smbchg_battery_get_property(struct power_supply *psy,
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 		val->intval = get_prop_batt_full_charge(chip);
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
+		val->intval = get_prop_batt_full_design(chip);
+		break;
+	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
+		val->intval = get_prop_batt_charge_counter(chip);
+		break;
+	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+		val->intval = get_prop_batt_cycle_count(chip);
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		val->intval = get_prop_batt_temp(chip);
