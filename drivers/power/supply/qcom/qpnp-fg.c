@@ -4640,6 +4640,15 @@ static int fg_power_get_property(struct power_supply *psy,
 		val->intval = get_sram_prop_now(chip, FG_DATA_BATT_ESR_COUNT);
 		break;
 	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+		if (chip->use_external_fg && external_fg
+				&& external_fg->get_batt_cc) {
+			int cc = external_fg->get_batt_cc();
+
+			if (cc > 0) {
+				val->intval = cc;
+				break;
+			}
+		}
 		val->intval = fg_get_cycle_count(chip);
 		break;
 	case POWER_SUPPLY_PROP_CYCLE_COUNT_ID:
@@ -4674,9 +4683,26 @@ static int fg_power_get_property(struct power_supply *psy,
 			val->intval = 1;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
-		val->intval = chip->nom_cap_uah;
+		if (chip->nom_cap_uah > 0)
+			val->intval = chip->nom_cap_uah;
+		else if ((chip->use_external_fg && external_fg
+				&& external_fg->get_4p4v_battery_present
+				&& external_fg->get_4p4v_battery_present())
+				|| chip->battery_4p4v_present)
+			val->intval = 3400000;
+		else
+			val->intval = 3000000;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
+		if (chip->use_external_fg && external_fg
+				&& external_fg->get_batt_fcc) {
+			int fcc = external_fg->get_batt_fcc();
+
+			if (fcc > 500 && fcc < 10000) {
+				val->intval = fcc * 1000;
+				break;
+			}
+		}
 		val->intval = chip->learning_data.learned_cc_uah;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_NOW:
@@ -4686,6 +4712,15 @@ static int fg_power_get_property(struct power_supply *psy,
 		val->intval = get_sram_prop_now(chip, FG_DATA_CC_CHARGE);
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
+		if (chip->use_external_fg && external_fg
+				&& external_fg->get_batt_remaining_capacity) {
+			int rm = external_fg->get_batt_remaining_capacity();
+
+			if (rm >= 0) {
+				val->intval = rm * 1000;
+				break;
+			}
+		}
 		val->intval = fg_get_current_cc(chip);
 		break;
 	case POWER_SUPPLY_PROP_HI_POWER:

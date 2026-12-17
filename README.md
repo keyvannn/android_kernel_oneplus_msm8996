@@ -13,8 +13,10 @@ Forward-ported Linux **`4.4.302-cip112`** kernel for the **OnePlus 3 / 3T (`msm8
 
 | Branch | Target Android | `CONFIG_ANDROID_BINDERFS` | Status |
 | :--- | :--- | :--- | :--- |
-| **[`lineage-18.1-4.4.302-cip112`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/tree/lineage-18.1-4.4.302-cip112)** | **Android 11** (LineageOS 18.1) | Off (`binder,hwbinder,vndbinder`) | Booted & hardware-verified on OnePlus 3 (`#5`) |
-| **[`lineage-24.0`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/tree/lineage-24.0)** | **Android 17** (LineageOS 24.0) | Enabled (`=y`) | Compiles cleanly; ready for Android 17 ROM bring-up |
+| **[`lineage-18.1-4.4.302-cip112`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/tree/lineage-18.1-4.4.302-cip112)** | **Android 11** (LineageOS 18.1) | Off (`binder,hwbinder,vndbinder`) | Verified on OP3; download release [`v4.4.302-cip112-r1`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/releases/tag/v4.4.302-cip112-r1) |
+| **[`lineage-24.0`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/tree/lineage-24.0)** *(default)* | **Android 15–17** (LineageOS 22.2–24.0) | Enabled (`=y`) | Verified on OP3 LineageOS 22.2; download release [`v4.4.302-cip112-l24-r1`](https://github.com/keyvannn/android_kernel_oneplus_msm8996/releases/tag/v4.4.302-cip112-l24-r1) |
+
+> Both branches share the same OP3 `4.4.302-cip112` driver fixes (`300Hz` tick, USB OTG host, exFAT/NTFS, battery health/charge-counter/cycle telemetry, camera/BT/CPUFreq); only `CONFIG_ANDROID_BINDERFS` differs between Android 11 and Android 15–17.
 
 ---
 
